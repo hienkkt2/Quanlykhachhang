@@ -1,8 +1,6 @@
 import {
-  getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
-  signInWithRedirect,
   signOut,
   User,
 } from 'firebase/auth';
@@ -143,12 +141,6 @@ function DashboardApp() {
   const migratingRef = useRef(false);
 
   useEffect(() => {
-    getRedirectResult(auth).catch((err) => {
-      if (err?.code && err.code !== 'auth/popup-closed-by-user') {
-        setSyncError('Không thể hoàn tất kết nối đồng bộ. Vui lòng thử lại.');
-      }
-    });
-
     const unsub = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setAuthChecked(true);
@@ -360,12 +352,12 @@ function DashboardApp() {
       await signInWithPopup(auth, googleProvider);
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
-      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-        await signInWithRedirect(auth, googleProvider);
-        return;
-      }
-      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
-        setSyncError('Chưa kết nối được Google Cloud Sync. Vui lòng thử lại.');
+      if (code === 'auth/popup-blocked') {
+        setSyncError(
+          'Trình duyệt đang chặn cửa sổ Google (Popup). Hãy cho phép mở Popup cho trang này rồi bấm lại.'
+        );
+      } else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+        setSyncError('Chưa kết nối được Google để đồng bộ giữa các thiết bị. Vui lòng thử lại.');
       }
     } finally {
       setSyncingAuth(false);
@@ -594,6 +586,29 @@ function DashboardApp() {
                 className="text-red-700 hover:text-red-950 shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Clear notice when unlinked: explains why PC & Phone don't share local browser data until linked once */}
+        {authChecked && !user && (
+          <div className="bg-amber-50/80 border-b border-amber-200 px-4 sm:px-6 lg:px-8 py-2.5">
+            <div className="max-w-[1320px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-950">
+              <div className="flex items-start sm:items-center gap-2 min-w-0">
+                <Cloud className="w-4 h-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
+                <span>
+                  Dữ liệu hiện chỉ lưu trên riêng trình duyệt này (điện thoại sẽ không thấy nếu chưa liên kết). Kết nối Google 1 lần trên cả máy tính và điện thoại để tự động lưu chung.
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={syncingAuth}
+                onClick={handleConnectCloud}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
+              >
+                <Cloud className="w-3.5 h-3.5" />
+                {syncingAuth ? 'Đang kết nối...' : 'Kết nối Google (1 lần)'}
               </button>
             </div>
           </div>
