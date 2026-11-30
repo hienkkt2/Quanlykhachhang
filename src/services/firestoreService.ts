@@ -928,3 +928,121 @@ export async function seedStarterData(ownerId: string): Promise<void> {
     handleFirestoreError(error, OperationType.WRITE, 'seedStarterData');
   }
 }
+
+export async function migrateLocalDataToFirestore(
+  ownerId: string,
+  localData: {
+    webServices: WebService[];
+    socialClients: SocialClient[];
+    tasks: WorkTask[];
+    revenueEntries: RevenueEntry[];
+  }
+): Promise<number> {
+  const totalCount =
+    localData.webServices.length +
+    localData.socialClients.length +
+    localData.tasks.length +
+    localData.revenueEntries.length;
+
+  if (totalCount === 0) return 0;
+
+  const batch = writeBatch(db);
+  const idMap = new Map<string, string>();
+
+  for (const w of localData.webServices) {
+    const ref = doc(collection(db, 'webServices'));
+    idMap.set(w.id, ref.id);
+    batch.set(ref, {
+      ownerId,
+      clientName: clampStr(w.clientName, 120) || 'Khách hàng',
+      clientContact: clampStr(w.clientContact, 160),
+      domainName: clampStr(w.domainName, 180) || 'domain.com',
+      serviceType: w.serviceType || 'combo',
+      packageName: clampStr(w.packageName, 120) || 'Gói tiêu chuẩn',
+      registrationDate: w.registrationDate,
+      durationMonths: clampNum(w.durationMonths, 1, 120),
+      expiryDate: w.expiryDate,
+      renewalFee: clampNum(w.renewalFee, 0, 1000000000),
+      currency: w.currency || 'VND',
+      status: w.status || 'active',
+      notes: clampStr(w.notes, 1000),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  for (const s of localData.socialClients) {
+    const ref = doc(collection(db, 'socialClients'));
+    idMap.set(s.id, ref.id);
+    batch.set(ref, {
+      ownerId,
+      clientName: clampStr(s.clientName, 120) || 'Khách hàng',
+      country: clampStr(s.country, 80) || 'International',
+      timezone: clampStr(s.timezone, 60) || 'UTC',
+      platform: s.platform || 'both',
+      servicePackage: s.servicePackage || 'post_only',
+      adBudget: clampNum(s.adBudget || 0, 0, 1000000000),
+      facebookPageName: clampStr(s.facebookPageName, 160),
+      instagramHandle: clampStr(s.instagramHandle, 120),
+      contentPrompts: sanitizePrompts(s.contentPrompts),
+      scheduleDayOfWeek: clampNum(s.scheduleDayOfWeek, 0, 6),
+      scheduleTime: s.scheduleTime || '09:00',
+      nextPostDate: s.nextPostDate,
+      lastPostedDate: s.lastPostedDate || '',
+      monthlyFee: clampNum(s.monthlyFee, 0, 1000000000),
+      currency: s.currency || 'USD',
+      billingDay: clampNum(s.billingDay, 1, 31),
+      paymentStatus: s.paymentStatus || 'pending',
+      postsCompletedThisMonth: clampNum(s.postsCompletedThisMonth || 0, 0, 100),
+      autoRemind: Boolean(s.autoRemind),
+      status: s.status || 'active',
+      notes: clampStr(s.notes, 1000),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  for (const t of localData.tasks) {
+    const ref = doc(collection(db, 'workTasks'));
+    batch.set(ref, {
+      ownerId,
+      title: clampStr(t.title, 180) || 'Công việc',
+      category: t.category || 'other',
+      relatedId: clampStr(idMap.get(t.relatedId) || t.relatedId, 128),
+      relatedClientName: clampStr(t.relatedClientName, 120),
+      dueDate: t.dueDate,
+      priority: t.priority || 'medium',
+      status: t.status || 'todo',
+      progressPercent: clampNum(t.progressPercent || 0, 0, 100),
+      notes: clampStr(t.notes, 1000),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  for (const r of localData.revenueEntries) {
+    const ref = doc(collection(db, 'revenueEntries'));
+    batch.set(ref, {
+      ownerId,
+      clientName: clampStr(r.clientName, 120) || 'Khách hàng',
+      sourceType: r.sourceType || 'social_monthly',
+      relatedId: clampStr(idMap.get(r.relatedId) || r.relatedId, 128),
+      amount: clampNum(r.amount, 0, 1000000000),
+      currency: r.currency || 'USD',
+      billingMonth: r.billingMonth,
+      paidDate: r.paidDate || '',
+      status: r.status || 'pending',
+      notes: clampStr(r.notes, 500),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  try {
+    await batch.commit();
+    return totalCount;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'migrateLocalDataToFirestore');
+  }
+}
+

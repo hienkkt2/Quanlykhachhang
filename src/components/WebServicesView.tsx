@@ -315,105 +315,194 @@ export function WebServicesView({
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
-                  <th className="py-3 px-4">Khách hàng &amp; Tên miền</th>
-                  <th className="py-3 px-4">Dịch vụ &amp; Gói gia hạn</th>
-                  <th className="py-3 px-4">Thời hạn đăng ký</th>
-                  <th className="py-3 px-4">Ngày hết hạn</th>
-                  <th className="py-3 px-4">Thời hạn còn lại</th>
-                  <th className="py-3 px-4 text-right">Phí gia hạn</th>
-                  <th className="py-3 px-4 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {filtered.map((s) => {
-                  const isExpired = s.daysLeft < 0;
-                  const isWarning = s.daysLeft >= 0 && s.daysLeft <= 7;
-                  return (
-                    <tr key={s.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3.5 px-4">
-                        <p className="font-medium text-slate-900">{s.domainName}</p>
-                        <p className="text-xs text-slate-500 mt-0.5">
+          <>
+            {/* Mobile Card List (< md) */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {filtered.map((s) => {
+                const isExpired = s.daysLeft < 0;
+                const isWarning = s.daysLeft >= 0 && s.daysLeft <= 7;
+                return (
+                  <div key={s.id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-900 truncate">
+                          {s.domainName}
+                        </p>
+                        <p className="text-xs text-slate-500 mt-0.5 truncate">
                           {s.clientName}
                           {s.clientContact ? ` · ${s.clientContact}` : ''}
                         </p>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <p className="text-slate-800">{s.packageName}</p>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {SERVICE_TYPE_LABEL[s.serviceType]}
-                        </p>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-600 font-mono tabular-nums">
-                        <div>{formatDateVi(s.registrationDate)}</div>
-                        <div className="text-slate-400">{s.durationMonths} tháng</div>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs font-mono tabular-nums text-slate-800">
-                        {formatDateVi(s.expiryDate)}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {isExpired ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-red-700 font-mono tabular-nums">
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                            Quá hạn {Math.abs(s.daysLeft)} ngày
-                          </span>
-                        ) : isWarning ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 font-mono tabular-nums">
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                            {s.daysLeft === 0 ? 'Hết hạn hôm nay' : `Cảnh báo: Còn ${s.daysLeft} ngày`}
-                          </span>
-                        ) : (
-                          <span className="text-xs font-medium text-emerald-700 font-mono tabular-nums">
-                            Còn {s.daysLeft} ngày
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-medium text-slate-900">
+                      </div>
+                      <span
+                        className={`text-xs font-semibold font-mono tabular-nums shrink-0 ${
+                          isExpired
+                            ? 'text-red-700'
+                            : isWarning
+                            ? 'text-amber-700'
+                            : 'text-emerald-700'
+                        }`}
+                      >
+                        {isExpired
+                          ? `Quá hạn ${Math.abs(s.daysLeft)}n`
+                          : isWarning
+                          ? s.daysLeft === 0
+                            ? 'Hết hạn hôm nay'
+                            : `Còn ${s.daysLeft}n`
+                          : `Còn ${s.daysLeft}n`}
+                      </span>
+                    </div>
+
+                    <div className="text-xs text-slate-600 space-y-1">
+                      <p>
+                        {s.packageName} · {SERVICE_TYPE_LABEL[s.serviceType]}
+                      </p>
+                      <p className="font-mono tabular-nums text-slate-500">
+                        {formatDateVi(s.registrationDate)} → {formatDateVi(s.expiryDate)} ({s.durationMonths} tháng)
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 pt-1">
+                      <span className="text-sm font-bold font-mono tabular-nums text-slate-900">
                         {formatCurrency(s.renewalFee, s.currency)}
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRenewMonths(s.durationMonths || 12);
-                              setLogRevenue(true);
-                              setRenewPaymentStatus('paid');
-                              setLocalRenewTarget(s);
-                            }}
-                            title="Gia hạn gói"
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 transition-colors whitespace-nowrap cursor-pointer"
-                          >
-                            <RefreshCw className="w-3.5 h-3.5" />
-                            Gia hạn
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(s)}
-                            aria-label="Sửa"
-                            className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onDelete(s.id)}
-                            aria-label="Xóa"
-                            className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRenewMonths(s.durationMonths || 12);
+                            setLogRevenue(true);
+                            setRenewPaymentStatus('paid');
+                            setLocalRenewTarget(s);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg active:bg-blue-100 whitespace-nowrap cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          Gia hạn
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(s)}
+                          aria-label="Sửa"
+                          className="p-2.5 min-h-[40px] min-w-[40px] inline-flex items-center justify-center text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDelete(s.id)}
+                          aria-label="Xóa"
+                          className="p-2.5 min-h-[40px] min-w-[40px] inline-flex items-center justify-center text-slate-500 border border-slate-200 rounded-lg hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table (>= md) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                    <th className="py-3 px-4">Khách hàng &amp; Tên miền</th>
+                    <th className="py-3 px-4">Dịch vụ &amp; Gói gia hạn</th>
+                    <th className="py-3 px-4">Thời hạn đăng ký</th>
+                    <th className="py-3 px-4">Ngày hết hạn</th>
+                    <th className="py-3 px-4">Thời hạn còn lại</th>
+                    <th className="py-3 px-4 text-right">Phí gia hạn</th>
+                    <th className="py-3 px-4 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {filtered.map((s) => {
+                    const isExpired = s.daysLeft < 0;
+                    const isWarning = s.daysLeft >= 0 && s.daysLeft <= 7;
+                    return (
+                      <tr key={s.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="py-3.5 px-4">
+                          <p className="font-medium text-slate-900">{s.domainName}</p>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            {s.clientName}
+                            {s.clientContact ? ` · ${s.clientContact}` : ''}
+                          </p>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <p className="text-slate-800">{s.packageName}</p>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            {SERVICE_TYPE_LABEL[s.serviceType]}
+                          </p>
+                        </td>
+                        <td className="py-3.5 px-4 text-xs text-slate-600 font-mono tabular-nums">
+                          <div>{formatDateVi(s.registrationDate)}</div>
+                          <div className="text-slate-400">{s.durationMonths} tháng</div>
+                        </td>
+                        <td className="py-3.5 px-4 text-xs font-mono tabular-nums text-slate-800">
+                          {formatDateVi(s.expiryDate)}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          {isExpired ? (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-red-700 font-mono tabular-nums">
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                              Quá hạn {Math.abs(s.daysLeft)} ngày
+                            </span>
+                          ) : isWarning ? (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 font-mono tabular-nums">
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                              {s.daysLeft === 0 ? 'Hết hạn hôm nay' : `Cảnh báo: Còn ${s.daysLeft} ngày`}
+                            </span>
+                          ) : (
+                            <span className="text-xs font-medium text-emerald-700 font-mono tabular-nums">
+                              Còn {s.daysLeft} ngày
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-mono tabular-nums font-medium text-slate-900">
+                          {formatCurrency(s.renewalFee, s.currency)}
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRenewMonths(s.durationMonths || 12);
+                                setLogRevenue(true);
+                                setRenewPaymentStatus('paid');
+                                setLocalRenewTarget(s);
+                              }}
+                              title="Gia hạn gói"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 transition-colors whitespace-nowrap cursor-pointer"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" />
+                              Gia hạn
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(s)}
+                              aria-label="Sửa"
+                              className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDelete(s.id)}
+                              aria-label="Xóa"
+                              className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

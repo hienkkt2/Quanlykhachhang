@@ -1,11 +1,15 @@
-import { Bell, Check, Volume2, X } from 'lucide-react';
-import { useState } from 'react';
+import { Bell, Check, Cloud, LogOut, Volume2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { WorkspacePreference } from '../types';
 import { playReminderChime } from '../utils/dateAndCurrency';
 
 interface Props {
   open: boolean;
   preference: WorkspacePreference | null;
+  cloudUserEmail: string | null;
+  connectingCloud: boolean;
+  onConnectCloud: () => Promise<void>;
+  onDisconnectCloud: () => Promise<void>;
   onClose: () => void;
   onSave: (patch: {
     usdToVndRate: number;
@@ -15,7 +19,16 @@ interface Props {
   }) => Promise<void>;
 }
 
-export function ReminderSettingsModal({ open, preference, onClose, onSave }: Props) {
+export function ReminderSettingsModal({
+  open,
+  preference,
+  cloudUserEmail,
+  connectingCloud,
+  onConnectCloud,
+  onDisconnectCloud,
+  onClose,
+  onSave,
+}: Props) {
   const [usdToVndRate, setUsdToVndRate] = useState(preference?.usdToVndRate ?? 25400);
   const [reminderLeadMinutes, setReminderLeadMinutes] = useState(
     preference?.reminderLeadMinutes ?? 120
@@ -28,6 +41,17 @@ export function ReminderSettingsModal({ open, preference, onClose, onSave }: Pro
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setUsdToVndRate(preference?.usdToVndRate ?? 25400);
+    setReminderLeadMinutes(preference?.reminderLeadMinutes ?? 120);
+    setBrowserNotificationsEnabled(preference?.browserNotificationsEnabled ?? false);
+    setSoundEnabled(preference?.soundEnabled ?? true);
+    setPermissionState(
+      typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
+    );
+  }, [open, preference]);
 
   if (!open) return null;
 
@@ -64,10 +88,10 @@ export function ReminderSettingsModal({ open, preference, onClose, onSave }: Pro
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white">
           <h2 className="text-base font-semibold text-slate-900">
-            Cài đặt Nhắc lịch tự động &amp; Tỷ giá
+            Cài đặt &amp; Nhắc lịch tự động
           </h2>
           <button
             type="button"
@@ -176,6 +200,47 @@ export function ReminderSettingsModal({ open, preference, onClose, onSave }: Pro
               onChange={(e) => setUsdToVndRate(Number(e.target.value))}
               className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
             />
+          </div>
+
+          {/* Cross-Device Auto-Save Account Section */}
+          <div className="pt-3 border-t border-slate-100 space-y-2.5">
+            <p className="text-sm font-medium text-slate-800">
+              Xem chung dữ liệu giữa Máy tính &amp; Điện thoại
+            </p>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Mọi thông tin bạn nhập đều <strong>tự động lưu ngay lập tức</strong>. Để máy tính và điện thoại tự động dùng chung dữ liệu mà không cần bấm đồng bộ thủ công, hãy liên kết cùng 1 tài khoản Google ở cả 2 thiết bị.
+            </p>
+
+            {cloudUserEmail ? (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-emerald-50/70 border border-emerald-200 rounded-lg">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-emerald-800">
+                    Đang tự động lưu &amp; cập nhật qua Google
+                  </p>
+                  <p className="text-xs text-emerald-700 truncate">{cloudUserEmail}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onDisconnectCloud}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Ngắt liên kết
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={connectingCloud}
+                onClick={onConnectCloud}
+                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                <Cloud className="w-3.5 h-3.5" />
+                {connectingCloud
+                  ? 'Đang liên kết...'
+                  : 'Liên kết Google (tự động đồng bộ PC & Điện thoại)'}
+              </button>
+            )}
           </div>
 
           <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-3">

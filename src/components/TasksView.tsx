@@ -298,142 +298,261 @@ export function TasksView({
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
-                  <th className="py-3 px-4">Công việc &amp; Khách hàng</th>
-                  <th className="py-3 px-4">Phân loại</th>
-                  <th className="py-3 px-4">Hạn chót</th>
-                  <th className="py-3 px-4">Trạng thái</th>
-                  <th className="py-3 px-4">Tiến độ (%)</th>
-                  <th className="py-3 px-4 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {filtered.map((t) => {
-                  const daysLeft = diffDaysFromToday(t.dueDate);
-                  return (
-                    <tr key={t.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3.5 px-4 max-w-md">
+          <>
+            {/* Mobile Card List (< md) */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {filtered.map((t) => {
+                const daysLeft = diffDaysFromToday(t.dueDate);
+                return (
+                  <div key={t.id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
                         <p
-                          className={`font-medium ${
+                          className={`text-sm font-medium ${
                             t.status === 'done' ? 'text-slate-400 line-through' : 'text-slate-900'
                           }`}
                         >
                           {t.title}
                         </p>
-                        <p className="text-xs text-slate-500 mt-0.5 truncate">
-                          {t.relatedClientName || 'Nội bộ'} · Ưu tiên {PRIORITY_LABEL[t.priority]}
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {t.relatedClientName || 'Nội bộ'} · {CATEGORY_LABEL[t.category]} · Ưu tiên{' '}
+                          {PRIORITY_LABEL[t.priority]}
                         </p>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-600">
-                        {CATEGORY_LABEL[t.category]}
-                      </td>
-                      <td className="py-3.5 px-4 text-xs font-mono tabular-nums">
-                        <div className="text-slate-800">{formatDateVi(t.dueDate)}</div>
-                        {t.status !== 'done' && (
-                          <div
-                            className={
-                              daysLeft < 0
-                                ? 'text-red-700'
-                                : daysLeft <= 1
-                                ? 'text-amber-700'
-                                : 'text-slate-400'
-                            }
-                          >
-                            {daysLeft < 0
-                              ? `Trễ ${Math.abs(daysLeft)} ngày`
-                              : daysLeft === 0
-                              ? 'Hôm nay'
-                              : `Còn ${daysLeft} ngày`}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <select
-                          value={t.status}
-                          onChange={(e) => {
-                            const nextStatus = e.target.value as TaskStatus;
-                            const nextPct =
-                              nextStatus === 'done'
-                                ? 100
-                                : nextStatus === 'review'
-                                ? Math.max(75, t.progressPercent)
-                                : nextStatus === 'in_progress'
-                                ? Math.max(25, Math.min(80, t.progressPercent || 40))
-                                : 0;
-                            onUpdateProgress(t.id, nextStatus, nextPct);
-                          }}
-                          className={`text-xs font-medium px-2 py-1 rounded-md border bg-white cursor-pointer ${
-                            t.status === 'done'
-                              ? 'text-emerald-700 border-emerald-200'
-                              : t.status === 'review'
-                              ? 'text-amber-700 border-amber-200'
-                              : t.status === 'in_progress'
-                              ? 'text-blue-700 border-blue-200'
-                              : 'text-slate-700 border-slate-200'
-                          }`}
+                      </div>
+                      <span
+                        className={`text-xs font-mono tabular-nums shrink-0 ${
+                          t.status === 'done'
+                            ? 'text-slate-400'
+                            : daysLeft < 0
+                            ? 'text-red-700 font-medium'
+                            : daysLeft <= 1
+                            ? 'text-amber-700 font-medium'
+                            : 'text-slate-500'
+                        }`}
+                      >
+                        {formatDateVi(t.dueDate)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={t.progressPercent}
+                        onChange={(e) => {
+                          const pct = Number(e.target.value);
+                          const nextSt: TaskStatus =
+                            pct === 100
+                              ? 'done'
+                              : pct >= 75
+                              ? 'review'
+                              : pct > 0
+                              ? 'in_progress'
+                              : 'todo';
+                          onUpdateProgress(t.id, nextSt, pct);
+                        }}
+                        className="flex-1 accent-blue-700 cursor-pointer"
+                      />
+                      <span className="text-xs font-mono tabular-nums text-slate-700 w-10 text-right">
+                        {t.progressPercent}%
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <select
+                        value={t.status}
+                        onChange={(e) => {
+                          const nextStatus = e.target.value as TaskStatus;
+                          const nextPct =
+                            nextStatus === 'done'
+                              ? 100
+                              : nextStatus === 'review'
+                              ? Math.max(75, t.progressPercent)
+                              : nextStatus === 'in_progress'
+                              ? Math.max(25, Math.min(80, t.progressPercent || 40))
+                              : 0;
+                          onUpdateProgress(t.id, nextStatus, nextPct);
+                        }}
+                        className={`text-xs font-medium px-2.5 py-2 min-h-[40px] rounded-lg border bg-white cursor-pointer ${
+                          t.status === 'done'
+                            ? 'text-emerald-700 border-emerald-200'
+                            : t.status === 'review'
+                            ? 'text-amber-700 border-amber-200'
+                            : t.status === 'in_progress'
+                            ? 'text-blue-700 border-blue-200'
+                            : 'text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        <option value="todo">{STATUS_LABEL.todo}</option>
+                        <option value="in_progress">{STATUS_LABEL.in_progress}</option>
+                        <option value="review">{STATUS_LABEL.review}</option>
+                        <option value="done">{STATUS_LABEL.done}</option>
+                      </select>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(t)}
+                          aria-label="Sửa"
+                          className="p-2.5 min-h-[40px] min-w-[40px] inline-flex items-center justify-center text-slate-600 border border-slate-200 rounded-lg cursor-pointer"
                         >
-                          <option value="todo">{STATUS_LABEL.todo}</option>
-                          <option value="in_progress">{STATUS_LABEL.in_progress}</option>
-                          <option value="review">{STATUS_LABEL.review}</option>
-                          <option value="done">{STATUS_LABEL.done}</option>
-                        </select>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2.5 w-36">
-                          <input
-                            type="range"
-                            min={0}
-                            max={100}
-                            step={5}
-                            value={t.progressPercent}
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDelete(t.id)}
+                          aria-label="Xóa"
+                          className="p-2.5 min-h-[40px] min-w-[40px] inline-flex items-center justify-center text-slate-500 border border-slate-200 rounded-lg hover:text-red-700 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table (>= md) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                    <th className="py-3 px-4">Công việc &amp; Khách hàng</th>
+                    <th className="py-3 px-4">Phân loại</th>
+                    <th className="py-3 px-4">Hạn chót</th>
+                    <th className="py-3 px-4">Trạng thái</th>
+                    <th className="py-3 px-4">Tiến độ (%)</th>
+                    <th className="py-3 px-4 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {filtered.map((t) => {
+                    const daysLeft = diffDaysFromToday(t.dueDate);
+                    return (
+                      <tr key={t.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="py-3.5 px-4 max-w-md">
+                          <p
+                            className={`font-medium ${
+                              t.status === 'done' ? 'text-slate-400 line-through' : 'text-slate-900'
+                            }`}
+                          >
+                            {t.title}
+                          </p>
+                          <p className="text-xs text-slate-500 mt-0.5 truncate">
+                            {t.relatedClientName || 'Nội bộ'} · Ưu tiên {PRIORITY_LABEL[t.priority]}
+                          </p>
+                        </td>
+                        <td className="py-3.5 px-4 text-xs text-slate-600">
+                          {CATEGORY_LABEL[t.category]}
+                        </td>
+                        <td className="py-3.5 px-4 text-xs font-mono tabular-nums">
+                          <div className="text-slate-800">{formatDateVi(t.dueDate)}</div>
+                          {t.status !== 'done' && (
+                            <div
+                              className={
+                                daysLeft < 0
+                                  ? 'text-red-700'
+                                  : daysLeft <= 1
+                                  ? 'text-amber-700'
+                                  : 'text-slate-400'
+                              }
+                            >
+                              {daysLeft < 0
+                                ? `Trễ ${Math.abs(daysLeft)} ngày`
+                                : daysLeft === 0
+                                ? 'Hôm nay'
+                                : `Còn ${daysLeft} ngày`}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <select
+                            value={t.status}
                             onChange={(e) => {
-                              const pct = Number(e.target.value);
-                              const nextSt: TaskStatus =
-                                pct === 100
-                                  ? 'done'
-                                  : pct >= 75
-                                  ? 'review'
-                                  : pct > 0
-                                  ? 'in_progress'
-                                  : 'todo';
-                              onUpdateProgress(t.id, nextSt, pct);
+                              const nextStatus = e.target.value as TaskStatus;
+                              const nextPct =
+                                nextStatus === 'done'
+                                  ? 100
+                                  : nextStatus === 'review'
+                                  ? Math.max(75, t.progressPercent)
+                                  : nextStatus === 'in_progress'
+                                  ? Math.max(25, Math.min(80, t.progressPercent || 40))
+                                  : 0;
+                              onUpdateProgress(t.id, nextStatus, nextPct);
                             }}
-                            className="w-20 accent-blue-700 cursor-pointer"
-                          />
-                          <span className="text-xs font-mono tabular-nums text-slate-700 w-9 text-right">
-                            {t.progressPercent}%
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(t)}
-                            aria-label="Sửa"
-                            className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-md cursor-pointer"
+                            className={`text-xs font-medium px-2 py-1 rounded-md border bg-white cursor-pointer ${
+                              t.status === 'done'
+                                ? 'text-emerald-700 border-emerald-200'
+                                : t.status === 'review'
+                                ? 'text-amber-700 border-amber-200'
+                                : t.status === 'in_progress'
+                                ? 'text-blue-700 border-blue-200'
+                                : 'text-slate-700 border-slate-200'
+                            }`}
                           >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onDelete(t.id)}
-                            aria-label="Xóa"
-                            className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-md cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            <option value="todo">{STATUS_LABEL.todo}</option>
+                            <option value="in_progress">{STATUS_LABEL.in_progress}</option>
+                            <option value="review">{STATUS_LABEL.review}</option>
+                            <option value="done">{STATUS_LABEL.done}</option>
+                          </select>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-2.5 w-36">
+                            <input
+                              type="range"
+                              min={0}
+                              max={100}
+                              step={5}
+                              value={t.progressPercent}
+                              onChange={(e) => {
+                                const pct = Number(e.target.value);
+                                const nextSt: TaskStatus =
+                                  pct === 100
+                                    ? 'done'
+                                    : pct >= 75
+                                    ? 'review'
+                                    : pct > 0
+                                    ? 'in_progress'
+                                    : 'todo';
+                                onUpdateProgress(t.id, nextSt, pct);
+                              }}
+                              className="w-20 accent-blue-700 cursor-pointer"
+                            />
+                            <span className="text-xs font-mono tabular-nums text-slate-700 w-9 text-right">
+                              {t.progressPercent}%
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(t)}
+                              aria-label="Sửa"
+                              className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-md cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDelete(t.id)}
+                              aria-label="Xóa"
+                              className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-md cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

@@ -143,7 +143,7 @@ export function OverviewView({
 
   if (isEmpty) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-10 text-center max-w-2xl mx-auto my-8">
+      <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-10 text-center max-w-2xl mx-auto my-4 sm:my-8">
         <h2 className="text-xl font-semibold text-slate-900 mb-2">
           Chào mừng bạn đến với PulseDesk
         </h2>
@@ -290,7 +290,7 @@ export function OverviewView({
                 return (
                   <div
                     key={s.id}
-                    className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+                    className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 hover:bg-slate-50/70 transition-colors"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -398,7 +398,7 @@ export function OverviewView({
                         </span>
                       </p>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => setPromptClientId(c.id)}
@@ -445,8 +445,8 @@ export function OverviewView({
 
       {/* Bottom Row: Revenue Chart + Weekly Mon-Sun Posting Matrix */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6">
-          <div className="flex items-center justify-between gap-4 mb-5">
+        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-4 sm:p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 mb-5">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">
                 Doanh thu định kỳ 6 tháng gần nhất (quy đổi VND)
@@ -455,7 +455,7 @@ export function OverviewView({
                 Bao gồm phí quản lý Fanpage/IG, Combo Ads và gia hạn Hosting/Tên miền
               </p>
             </div>
-            <div className="flex items-center gap-4 text-xs text-slate-600 shrink-0">
+            <div className="flex items-center gap-3 text-xs text-slate-600 shrink-0">
               <span>Đã thu (Xanh dương)</span>
               <span aria-hidden="true">·</span>
               <span>Chờ thu (Xám nhạt)</span>

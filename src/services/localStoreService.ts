@@ -726,3 +726,11 @@ export function seedLocalStarterData(): {
 
   return { webServices, socialClients, tasks, revenueEntries };
 }
+
+export function clearLocalWorkspaceData(): void {
+  localStorage.removeItem(KEYS.web);
+  localStorage.removeItem(KEYS.social);
+  localStorage.removeItem(KEYS.tasks);
+  localStorage.removeItem(KEYS.revenue);
+}
+
