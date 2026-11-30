@@ -1,0 +1,329 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isValidDateStr(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidMonthStr(val) {
+      return val is string && val.size() == 7 && val.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isValidTimeStr(val) {
+      return val is string && val.size() == 5 && val.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidPromptItem(item) {
+      return item is map &&
+        item.keys().hasAll(['title', 'prompt']) &&
+        item.keys().hasOnly(['title', 'prompt']) &&
+        item.title is string && item.title.size() <= 120 &&
+        item.prompt is string && item.prompt.size() <= 1500;
+    }
+
+    function isValidPromptList(list) {
+      return list is list &&
+        list.size() <= 5 &&
+        (list.size() == 0 || isValidPromptItem(list[0]));
+    }
+
+    function isValidWorkspacePref(data) {
+      return data.keys().hasAll([
+        'ownerId', 'usdToVndRate', 'reminderLeadMinutes',
+        'browserNotificationsEnabled', 'soundEnabled', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'usdToVndRate', 'reminderLeadMinutes',
+        'browserNotificationsEnabled', 'soundEnabled', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.usdToVndRate is number && data.usdToVndRate >= 1000 && data.usdToVndRate <= 1000000 &&
+      data.reminderLeadMinutes is number && data.reminderLeadMinutes >= 0 && data.reminderLeadMinutes <= 10080 &&
+      data.browserNotificationsEnabled is bool &&
+      data.soundEnabled is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidWebService(data) {
+      return data.keys().hasAll([
+        'ownerId', 'clientName', 'clientContact', 'domainName', 'serviceType',
+        'packageName', 'registrationDate', 'durationMonths', 'expiryDate',
+        'renewalFee', 'currency', 'status', 'notes', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'clientName', 'clientContact', 'domainName', 'serviceType',
+        'packageName', 'registrationDate', 'durationMonths', 'expiryDate',
+        'renewalFee', 'currency', 'status', 'notes', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120 &&
+      data.clientContact is string && data.clientContact.size() <= 160 &&
+      data.domainName is string && data.domainName.size() >= 1 && data.domainName.size() <= 180 &&
+      data.serviceType in ['hosting', 'domain', 'combo'] &&
+      data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 120 &&
+      isValidDateStr(data.registrationDate) &&
+      data.durationMonths is number && data.durationMonths >= 1 && data.durationMonths <= 120 &&
+      isValidDateStr(data.expiryDate) &&
+      data.renewalFee is number && data.renewalFee >= 0 && data.renewalFee <= 1000000000 &&
+      data.currency in ['VND', 'USD'] &&
+      data.status in ['active', 'renewed', 'suspended'] &&
+      data.notes is string && data.notes.size() <= 1000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSocialClient(data) {
+      return data.keys().hasAll([
+        'ownerId', 'clientName', 'country', 'timezone', 'platform',
+        'servicePackage', 'adBudget', 'facebookPageName', 'instagramHandle',
+        'contentPrompts', 'scheduleDayOfWeek', 'scheduleTime',
+        'nextPostDate', 'lastPostedDate', 'monthlyFee', 'currency',
+        'billingDay', 'paymentStatus', 'postsCompletedThisMonth', 'autoRemind',
+        'status', 'notes', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'clientName', 'country', 'timezone', 'platform',
+        'servicePackage', 'adBudget', 'facebookPageName', 'instagramHandle',
+        'contentPrompts', 'scheduleDayOfWeek', 'scheduleTime',
+        'nextPostDate', 'lastPostedDate', 'monthlyFee', 'currency',
+        'billingDay', 'paymentStatus', 'postsCompletedThisMonth', 'autoRemind',
+        'status', 'notes', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120 &&
+      data.country is string && data.country.size() >= 1 && data.country.size() <= 80 &&
+      data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 60 &&
+      data.platform in ['facebook', 'instagram', 'both'] &&
+      data.servicePackage in ['post_only', 'combo_post_ads', 'ads_only'] &&
+      data.adBudget is number && data.adBudget >= 0 && data.adBudget <= 1000000000 &&
+      data.facebookPageName is string && data.facebookPageName.size() <= 160 &&
+      data.instagramHandle is string && data.instagramHandle.size() <= 120 &&
+      isValidPromptList(data.contentPrompts) &&
+      data.scheduleDayOfWeek is number && data.scheduleDayOfWeek >= 0 && data.scheduleDayOfWeek <= 6 &&
+      isValidTimeStr(data.scheduleTime) &&
+      isValidDateStr(data.nextPostDate) &&
+      (data.lastPostedDate == '' || isValidDateStr(data.lastPostedDate)) &&
+      data.monthlyFee is number && data.monthlyFee >= 0 && data.monthlyFee <= 1000000000 &&
+      data.currency in ['USD', 'VND', 'EUR', 'AUD', 'GBP'] &&
+      data.billingDay is number && data.billingDay >= 1 && data.billingDay <= 31 &&
+      data.paymentStatus in ['paid', 'pending', 'overdue'] &&
+      data.postsCompletedThisMonth is number && data.postsCompletedThisMonth >= 0 && data.postsCompletedThisMonth <= 100 &&
+      data.autoRemind is bool &&
+      data.status in ['active', 'paused'] &&
+      data.notes is string && data.notes.size() <= 1000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidWorkTask(data) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'category', 'relatedId', 'relatedClientName',
+        'dueDate', 'priority', 'status', 'progressPercent', 'notes',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'title', 'category', 'relatedId', 'relatedClientName',
+        'dueDate', 'priority', 'status', 'progressPercent', 'notes',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+      data.category in ['website', 'hosting_renewal', 'domain_renewal', 'social_post', 'other'] &&
+      data.relatedId is string && data.relatedId.size() <= 128 &&
+      data.relatedClientName is string && data.relatedClientName.size() <= 120 &&
+      isValidDateStr(data.dueDate) &&
+      data.priority in ['low', 'medium', 'high', 'urgent'] &&
+      data.status in ['todo', 'in_progress', 'review', 'done'] &&
+      data.progressPercent is number && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+      data.notes is string && data.notes.size() <= 1000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidRevenueEntry(data) {
+      return data.keys().hasAll([
+        'ownerId', 'clientName', 'sourceType', 'relatedId', 'amount',
+        'currency', 'billingMonth', 'paidDate', 'status', 'notes',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'clientName', 'sourceType', 'relatedId', 'amount',
+        'currency', 'billingMonth', 'paidDate', 'status', 'notes',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120 &&
+      data.sourceType in ['social_monthly', 'social_ads_combo', 'hosting_renewal', 'domain_renewal', 'website_build'] &&
+      data.relatedId is string && data.relatedId.size() <= 128 &&
+      data.amount is number && data.amount >= 0 && data.amount <= 1000000000 &&
+      data.currency in ['USD', 'VND', 'EUR', 'AUD', 'GBP'] &&
+      isValidMonthStr(data.billingMonth) &&
+      (data.paidDate == '' || isValidDateStr(data.paidDate)) &&
+      data.status in ['paid', 'pending', 'overdue'] &&
+      data.notes is string && data.notes.size() <= 500 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidWorkspacePref(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidWorkspacePref(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'usdToVndRate', 'reminderLeadMinutes',
+          'browserNotificationsEnabled', 'soundEnabled', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /webServices/{serviceId} {
+      allow get: if isValidId(serviceId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(serviceId) && isSignedIn() &&
+        isValidWebService(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId) && isOwner(existing().ownerId) &&
+        isValidWebService(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientName', 'clientContact', 'domainName', 'serviceType',
+            'packageName', 'registrationDate', 'durationMonths', 'expiryDate',
+            'renewalFee', 'currency', 'status', 'notes', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'registrationDate', 'durationMonths', 'expiryDate', 'status', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(serviceId) && isOwner(existing().ownerId);
+    }
+
+    match /socialClients/{clientId} {
+      allow get: if isValidId(clientId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(clientId) && isSignedIn() &&
+        isValidSocialClient(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(clientId) && isOwner(existing().ownerId) &&
+        isValidSocialClient(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientName', 'country', 'timezone', 'platform',
+            'servicePackage', 'adBudget', 'facebookPageName', 'instagramHandle',
+            'contentPrompts', 'scheduleDayOfWeek', 'scheduleTime',
+            'nextPostDate', 'lastPostedDate', 'monthlyFee', 'currency',
+            'billingDay', 'paymentStatus', 'postsCompletedThisMonth', 'autoRemind',
+            'status', 'notes', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'nextPostDate', 'lastPostedDate', 'postsCompletedThisMonth', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'paymentStatus', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'contentPrompts', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(clientId) && isOwner(existing().ownerId);
+    }
+
+    match /workTasks/{taskId} {
+      allow get: if isValidId(taskId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(taskId) && isSignedIn() &&
+        isValidWorkTask(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(taskId) && isOwner(existing().ownerId) &&
+        isValidWorkTask(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'relatedId', 'relatedClientName',
+            'dueDate', 'priority', 'status', 'progressPercent', 'notes', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'progressPercent', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(taskId) && isOwner(existing().ownerId);
+    }
+
+    match /revenueEntries/{entryId} {
+      allow get: if isValidId(entryId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(entryId) && isSignedIn() &&
+        isValidRevenueEntry(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(entryId) && isOwner(existing().ownerId) &&
+        isValidRevenueEntry(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientName', 'sourceType', 'relatedId', 'amount',
+            'currency', 'billingMonth', 'paidDate', 'status', 'notes', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'paidDate', 'status', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(entryId) && isOwner(existing().ownerId);
+    }
+
+    match /test/connection {
+      allow get: if request.auth != null;
+    }
+  }
+}

@@ -1,0 +1,435 @@
+{
+  "entities": {
+    "WorkspacePreference": {
+      "title": "WorkspacePreference",
+      "description": "User workspace settings for currency exchange rate and automated posting reminders",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "usdToVndRate": {
+          "type": "number"
+        },
+        "reminderLeadMinutes": {
+          "type": "number"
+        },
+        "browserNotificationsEnabled": {
+          "type": "boolean"
+        },
+        "soundEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "usdToVndRate",
+        "reminderLeadMinutes",
+        "browserNotificationsEnabled",
+        "soundEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WebService": {
+      "title": "WebService",
+      "description": "Website client hosting and domain renewal service record",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "clientContact": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "domainName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "serviceType": {
+          "type": "string",
+          "enum": ["hosting", "domain", "combo"]
+        },
+        "packageName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "registrationDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "durationMonths": {
+          "type": "number"
+        },
+        "expiryDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "renewalFee": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["VND", "USD"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "renewed", "suspended"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "clientName",
+        "clientContact",
+        "domainName",
+        "serviceType",
+        "packageName",
+        "registrationDate",
+        "durationMonths",
+        "expiryDate",
+        "renewalFee",
+        "currency",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SocialClient": {
+      "title": "SocialClient",
+      "description": "International social media client with weekly Facebook Fanpage and Instagram posting schedule, ads combo package, and 2-3 content prompts per page",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "country": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["facebook", "instagram", "both"]
+        },
+        "servicePackage": {
+          "type": "string",
+          "enum": ["post_only", "combo_post_ads", "ads_only"]
+        },
+        "adBudget": {
+          "type": "number"
+        },
+        "facebookPageName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "instagramHandle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "contentPrompts": {
+          "type": "array",
+          "description": "2-3 custom content generation prompts per page (bounded max 5)"
+        },
+        "scheduleDayOfWeek": {
+          "type": "number"
+        },
+        "scheduleTime": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "nextPostDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "lastPostedDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "monthlyFee": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "VND", "EUR", "AUD", "GBP"]
+        },
+        "billingDay": {
+          "type": "number"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["paid", "pending", "overdue"]
+        },
+        "postsCompletedThisMonth": {
+          "type": "number"
+        },
+        "autoRemind": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "clientName",
+        "country",
+        "timezone",
+        "platform",
+        "servicePackage",
+        "adBudget",
+        "facebookPageName",
+        "instagramHandle",
+        "contentPrompts",
+        "scheduleDayOfWeek",
+        "scheduleTime",
+        "nextPostDate",
+        "lastPostedDate",
+        "monthlyFee",
+        "currency",
+        "billingDay",
+        "paymentStatus",
+        "postsCompletedThisMonth",
+        "autoRemind",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkTask": {
+      "title": "WorkTask",
+      "description": "Work task and progress tracker across web renewals and social media posts",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "category": {
+          "type": "string",
+          "enum": ["website", "hosting_renewal", "domain_renewal", "social_post", "other"]
+        },
+        "relatedId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "relatedClientName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "dueDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "urgent"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["todo", "in_progress", "review", "done"]
+        },
+        "progressPercent": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "category",
+        "relatedId",
+        "relatedClientName",
+        "dueDate",
+        "priority",
+        "status",
+        "progressPercent",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RevenueEntry": {
+      "title": "RevenueEntry",
+      "description": "Recurring monthly or renewal payment ledger entry",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["social_monthly", "social_ads_combo", "hosting_renewal", "domain_renewal", "website_build"]
+        },
+        "relatedId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "VND", "EUR", "AUD", "GBP"]
+        },
+        "billingMonth": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "paidDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "status": {
+          "type": "string",
+          "enum": ["paid", "pending", "overdue"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "clientName",
+        "sourceType",
+        "relatedId",
+        "amount",
+        "currency",
+        "billingMonth",
+        "paidDate",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/WorkspacePreference"
+      },
+      "description": "Private workspace settings owned by userId"
+    },
+    "/webServices/{serviceId}": {
+      "schema": {
+        "$ref": "#/entities/WebService"
+      },
+      "description": "Hosting and domain renewal records owned by the signed-in agency owner"
+    },
+    "/socialClients/{clientId}": {
+      "schema": {
+        "$ref": "#/entities/SocialClient"
+      },
+      "description": "International Facebook Fanpage and Instagram posting clients with ads combo and page prompts"
+    },
+    "/workTasks/{taskId}": {
+      "schema": {
+        "$ref": "#/entities/WorkTask"
+      },
+      "description": "Work progress tasks across web services and social campaigns"
+    },
+    "/revenueEntries/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/RevenueEntry"
+      },
+      "description": "Recurring revenue and renewal invoice tracking entries"
+    }
+  }
+}

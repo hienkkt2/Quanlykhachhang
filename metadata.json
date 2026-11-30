@@ -1,0 +1,6 @@
+{
+  "name": "PulseDesk — Quản lý Website & Social Agency",
+  "description": "Ứng dụng quản lý khách hàng làm website, gia hạn hosting/tên miền cảnh báo trước 1 tuần, lịch đăng bài Facebook/Instagram khách quốc tế hàng tuần, tiến độ công việc và doanh thu định kỳ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
