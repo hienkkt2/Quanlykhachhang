@@ -734,3 +734,72 @@ export function clearLocalWorkspaceData(): void {
   localStorage.removeItem(KEYS.revenue);
 }
 
+function mergeById<T extends { id: string }>(incoming: T[], current: T[]): T[] {
+  const seen = new Set(incoming.map((item) => item.id));
+  return [...incoming, ...current.filter((item) => !seen.has(item.id))];
+}
+
+export function importLocalWorkspaceSnapshot(
+  snapshot: {
+    preference?: Partial<WorkspacePreference>;
+    webServices: WebService[];
+    socialClients: SocialClient[];
+    tasks: WorkTask[];
+    revenueEntries: RevenueEntry[];
+  },
+  mode: 'replace' | 'merge' = 'replace'
+): {
+  preference: WorkspacePreference;
+  webServices: WebService[];
+  socialClients: SocialClient[];
+  tasks: WorkTask[];
+  revenueEntries: RevenueEntry[];
+} {
+  const current = loadLocalAllData();
+
+  const nextPreference: WorkspacePreference = snapshot.preference
+    ? saveLocalWorkspacePreference({
+        usdToVndRate: Number(snapshot.preference.usdToVndRate) || current.preference.usdToVndRate,
+        reminderLeadMinutes:
+          typeof snapshot.preference.reminderLeadMinutes === 'number'
+            ? snapshot.preference.reminderLeadMinutes
+            : current.preference.reminderLeadMinutes,
+        browserNotificationsEnabled:
+          typeof snapshot.preference.browserNotificationsEnabled === 'boolean'
+            ? snapshot.preference.browserNotificationsEnabled
+            : current.preference.browserNotificationsEnabled,
+        soundEnabled:
+          typeof snapshot.preference.soundEnabled === 'boolean'
+            ? snapshot.preference.soundEnabled
+            : current.preference.soundEnabled,
+      })
+    : current.preference;
+
+  const incomingSocial = snapshot.socialClients.map(normalizeSocialClient);
+
+  const webServices =
+    mode === 'replace'
+      ? snapshot.webServices
+      : mergeById(snapshot.webServices, current.webServices);
+  const socialClients =
+    mode === 'replace' ? incomingSocial : mergeById(incomingSocial, current.socialClients);
+  const tasks = mode === 'replace' ? snapshot.tasks : mergeById(snapshot.tasks, current.tasks);
+  const revenueEntries =
+    mode === 'replace'
+      ? snapshot.revenueEntries
+      : mergeById(snapshot.revenueEntries, current.revenueEntries);
+
+  writeList(KEYS.web, webServices);
+  writeList(KEYS.social, socialClients);
+  writeList(KEYS.tasks, tasks);
+  writeList(KEYS.revenue, revenueEntries);
+
+  return {
+    preference: nextPreference,
+    webServices,
+    socialClients,
+    tasks,
+    revenueEntries,
+  };
+}
+

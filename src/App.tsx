@@ -1,17 +1,11 @@
-import {
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-  User,
-} from 'firebase/auth';
+import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   BellRing,
   CheckCircle2,
   ClipboardCheck,
-  Cloud,
   Globe,
+  KeyRound,
   LayoutDashboard,
-  LogOut,
   Menu,
   Server,
   SlidersHorizontal,
@@ -21,12 +15,13 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OverviewView } from './components/OverviewView';
+import { PasswordSyncModal } from './components/PasswordSyncModal';
 import { ReminderSettingsModal } from './components/ReminderSettingsModal';
 import { RevenueView } from './components/RevenueView';
 import { SocialClientsView } from './components/SocialClientsView';
 import { TasksView } from './components/TasksView';
 import { WebServicesView } from './components/WebServicesView';
-import { auth, googleProvider } from './firebase';
+import { auth } from './firebase';
 import {
   createRevenueEntry,
   createSocialClient,
@@ -93,7 +88,12 @@ import {
   playReminderChime,
 } from './utils/dateAndCurrency';
 
-const NAV_ITEMS: { id: NavSection; label: string; shortLabel: string; icon: typeof LayoutDashboard }[] = [
+const NAV_ITEMS: {
+  id: NavSection;
+  label: string;
+  shortLabel: string;
+  icon: typeof LayoutDashboard;
+}[] = [
   { id: 'overview', label: 'Tổng quan', shortLabel: 'Tổng quan', icon: LayoutDashboard },
   { id: 'web', label: 'Hosting & Tên miền', shortLabel: 'Hosting / Web', icon: Server },
   { id: 'social', label: 'Khách Social quốc tế', shortLabel: 'Social', icon: Globe },
@@ -117,15 +117,16 @@ interface ActiveAutoAlert {
 
 function DashboardApp() {
   const [user, setUser] = useState<User | null>(null);
+  const [emailVerified, setEmailVerified] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
-  const [syncingAuth, setSyncingAuth] = useState(false);
-  const [syncNotice, setSyncNotice] = useState<string | null>(null);
-  const [syncError, setSyncError] = useState<string | null>(null);
+
   const [activeTab, setActiveTab] = useState<NavSection>('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
-  // Initialize immediately from local storage so there is zero login barrier
   const initialLocal = useMemo(() => loadLocalAllData(), []);
   const [preference, setPreference] = useState<WorkspacePreference | null>(initialLocal.preference);
   const [webServices, setWebServices] = useState<WebService[]>(initialLocal.webServices);
@@ -143,16 +144,30 @@ function DashboardApp() {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
+      setEmailVerified(Boolean(currentUser?.emailVerified));
       setAuthChecked(true);
     });
     return unsub;
   }, []);
 
-  // Load either Firestore (when user enabled PC <-> Phone Cloud Sync) or Local Storage
+  const isCloudReady = Boolean(user && emailVerified);
+
+  const refreshVerifiedState = async (): Promise<boolean> => {
+    const current = auth.currentUser;
+    if (!current) return false;
+    await current.reload();
+    await current.getIdToken(true);
+    const verified = Boolean(auth.currentUser?.emailVerified);
+    setUser(auth.currentUser);
+    setEmailVerified(verified);
+    return verified;
+  };
+
+  // Subscribe to real-time Firestore when signed in & verified; otherwise auto-save locally
   useEffect(() => {
     if (!authChecked) return;
 
-    if (!user) {
+    if (!user || !emailVerified) {
       const local = loadLocalAllData();
       setPreference(local.preference);
       setWebServices(local.webServices);
@@ -173,7 +188,7 @@ function DashboardApp() {
     let unsubTasks: (() => void) | undefined;
     let unsubRev: (() => void) | undefined;
 
-    const initCloudSync = async () => {
+    const initCloud = async () => {
       try {
         await ensureWorkspacePreference(user.uid);
 
@@ -191,7 +206,7 @@ function DashboardApp() {
             clearLocalWorkspaceData();
             if (!cancelled && migratedCount > 0) {
               setSyncNotice(
-                `Đã tự động lưu & đồng bộ ${migratedCount} mục từ thiết bị này lên Cloud. Mở app trên điện thoại và bật Đồng bộ cùng tài khoản Google để xem chung dữ liệu.`
+                `Đã tự động đưa ${migratedCount} mục dữ liệu từ thiết bị này lên Cloud. Mở trên điện thoại và đăng nhập cùng mật khẩu để tự động cập nhật theo thời gian thực.`
               );
             }
           } finally {
@@ -201,7 +216,7 @@ function DashboardApp() {
       } catch (err) {
         console.error(err);
         if (!cancelled) {
-          setSyncError('Đồng bộ dữ liệu lên Cloud gặp lỗi tạm thời. Vui lòng thử tải lại.');
+          setSyncError('Chưa kết nối được cơ sở dữ liệu Cloud. Vui lòng thử tải lại trang.');
         }
       }
 
@@ -242,7 +257,7 @@ function DashboardApp() {
       );
     };
 
-    initCloudSync();
+    initCloud();
 
     return () => {
       cancelled = true;
@@ -252,7 +267,7 @@ function DashboardApp() {
       unsubTasks?.();
       unsubRev?.();
     };
-  }, [user, authChecked]);
+  }, [user, emailVerified, authChecked]);
 
   const usdToVndRate = preference?.usdToVndRate ?? 25400;
   const reminderLeadMinutes = preference?.reminderLeadMinutes ?? 120;
@@ -345,25 +360,6 @@ function DashboardApp() {
     return () => window.clearInterval(timer);
   }, [socialClients, webServices, preference]);
 
-  const handleConnectCloud = async () => {
-    setSyncingAuth(true);
-    setSyncError(null);
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err: unknown) {
-      const code = (err as { code?: string })?.code;
-      if (code === 'auth/popup-blocked') {
-        setSyncError(
-          'Trình duyệt đang chặn cửa sổ Google (Popup). Hãy cho phép mở Popup cho trang này rồi bấm lại.'
-        );
-      } else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
-        setSyncError('Chưa kết nối được Google để đồng bộ giữa các thiết bị. Vui lòng thử lại.');
-      }
-    } finally {
-      setSyncingAuth(false);
-    }
-  };
-
   const visibleAutoAlerts = dueSocialAlerts.filter((a) => !dismissedAlerts[a.id]);
 
   return (
@@ -447,34 +443,39 @@ function DashboardApp() {
           </nav>
         </div>
 
-        {/* Sidebar Footer: subtle account status only, zero manual sync prompts */}
+        {/* Sidebar Footer: Password-based Auto Cloud Sync */}
         <div className="p-4 border-t border-slate-200 space-y-2">
-          {user ? (
+          {isCloudReady && user ? (
             <>
               <div className="min-w-0">
-                <p className="text-xs font-medium text-slate-800 truncate">
-                  {user.displayName || 'Tài khoản Google'}
+                <p className="text-xs font-medium text-emerald-700 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  Đang tự động đồng bộ
                 </p>
-                <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
+                <p className="text-[11px] text-slate-500 truncate mt-0.5">{user.email}</p>
               </div>
               <button
                 type="button"
-                onClick={() => signOut(auth)}
-                className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                onClick={() => {
+                  setPasswordModalOpen(true);
+                  setMobileNavOpen(false);
+                }}
+                className="text-[11px] text-slate-500 hover:text-slate-800 underline underline-offset-4 cursor-pointer"
               >
-                <LogOut className="w-3 h-3" />
-                Ngắt liên kết Google
+                Quản lý tài khoản
               </button>
             </>
           ) : (
             <button
               type="button"
-              disabled={syncingAuth}
-              onClick={handleConnectCloud}
-              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 hover:text-slate-900 disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
+              onClick={() => {
+                setPasswordModalOpen(true);
+                setMobileNavOpen(false);
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Cloud className="w-3.5 h-3.5 text-slate-500" />
-              {syncingAuth ? 'Đang kết nối...' : 'Liên kết Google (PC ↔ ĐT)'}
+              <KeyRound className="w-3.5 h-3.5" />
+              {user && !emailVerified ? 'Xác nhận email đồng bộ' : 'Bật đồng bộ (Mật khẩu)'}
             </button>
           )}
         </div>
@@ -499,19 +500,31 @@ function DashboardApp() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {!isCloudReady && (
+              <button
+                type="button"
+                onClick={() => setPasswordModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Đồng bộ bằng Mật khẩu</span>
+                <span className="sm:hidden">Mật khẩu</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
               className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-              <span className="hidden sm:inline">Cài đặt &amp; Nhắc lịch</span>
-              <span className="sm:hidden">Cài đặt</span>
+              <span className="hidden sm:inline">Nhắc lịch tự động</span>
+              <span className="sm:hidden">Nhắc lịch</span>
             </button>
           </div>
         </header>
 
-        {/* Mobile Quick-Tab Strip (normal flow, zero fixed height overhead) */}
+        {/* Mobile Quick-Tab Strip */}
         <nav
           aria-label="Điều hướng nhanh trên điện thoại"
           className="lg:hidden bg-white border-b border-slate-200 px-2 overflow-x-auto"
@@ -555,7 +568,7 @@ function DashboardApp() {
           </div>
         </nav>
 
-        {/* Migration / Error Toast Banners (only shown right after a migration or error) */}
+        {/* Sync Notices */}
         {syncNotice && (
           <div className="bg-emerald-50 border-b border-emerald-200 px-4 sm:px-6 lg:px-8 py-2.5">
             <div className="max-w-[1320px] mx-auto flex items-start sm:items-center justify-between gap-3 text-xs text-emerald-900">
@@ -591,24 +604,25 @@ function DashboardApp() {
           </div>
         )}
 
-        {/* Clear notice when unlinked: explains why PC & Phone don't share local browser data until linked once */}
-        {authChecked && !user && (
+        {/* Helpful setup prompt ONLY until Password Sync is activated once */}
+        {authChecked && !isCloudReady && (
           <div className="bg-amber-50/80 border-b border-amber-200 px-4 sm:px-6 lg:px-8 py-2.5">
             <div className="max-w-[1320px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-950">
               <div className="flex items-start sm:items-center gap-2 min-w-0">
-                <Cloud className="w-4 h-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
+                <KeyRound className="w-4 h-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
                 <span>
-                  Dữ liệu hiện chỉ lưu trên riêng trình duyệt này (điện thoại sẽ không thấy nếu chưa liên kết). Kết nối Google 1 lần trên cả máy tính và điện thoại để tự động lưu chung.
+                  {user && !emailVerified
+                    ? `Tài khoản ${user.email} đang chờ bấm link xác nhận trong email để bật tự động đồng bộ PC ↔ Điện thoại.`
+                    : 'Nhập cùng Email & Mật khẩu riêng đúng 1 lần trên máy tính và điện thoại để tự động cập nhật dữ liệu giữa 2 máy.'}
                 </span>
               </div>
               <button
                 type="button"
-                disabled={syncingAuth}
-                onClick={handleConnectCloud}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
+                onClick={() => setPasswordModalOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
               >
-                <Cloud className="w-3.5 h-3.5" />
-                {syncingAuth ? 'Đang kết nối...' : 'Kết nối Google (1 lần)'}
+                <KeyRound className="w-3.5 h-3.5" />
+                {user && !emailVerified ? 'Kiểm tra xác nhận' : 'Nhập / Tạo mật khẩu'}
               </button>
             </div>
           </div>
@@ -687,14 +701,14 @@ function DashboardApp() {
                       setActiveTab('web');
                     }}
                     onMarkSocialPosted={async (client) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await markWeeklyPostDone(client);
                       } else {
                         setSocialClients(markLocalWeeklyPostDone(client));
                       }
                     }}
                     onUpdateSocialPrompts={async (clientId, contentPrompts) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await updateSocialPrompts(clientId, contentPrompts);
                       } else {
                         setSocialClients(updateLocalSocialPrompts(clientId, contentPrompts));
@@ -703,7 +717,7 @@ function DashboardApp() {
                     onSeedData={async () => {
                       setSeeding(true);
                       try {
-                        if (user) {
+                        if (isCloudReady && user) {
                           await seedStarterData(user.uid);
                         } else {
                           const seeded = seedLocalStarterData();
@@ -724,21 +738,21 @@ function DashboardApp() {
                   <WebServicesView
                     services={webServices}
                     onCreate={async (input) => {
-                      if (user) {
+                      if (isCloudReady && user) {
                         await createWebService(user.uid, input);
                       } else {
                         setWebServices(createLocalWebService(input));
                       }
                     }}
                     onUpdate={async (id, input) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await updateWebService(id, input);
                       } else {
                         setWebServices(updateLocalWebService(id, input));
                       }
                     }}
                     onRenew={async (service, months, logRev, payStatus) => {
-                      if (user) {
+                      if (isCloudReady && user) {
                         await renewWebService(user.uid, service, months, logRev, payStatus);
                       } else {
                         const res = renewLocalWebService(service, months, logRev, payStatus);
@@ -747,7 +761,7 @@ function DashboardApp() {
                       }
                     }}
                     onDelete={async (id) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await deleteWebService(id);
                       } else {
                         setWebServices(deleteLocalWebService(id));
@@ -763,42 +777,42 @@ function DashboardApp() {
                     clients={socialClients}
                     usdToVndRate={usdToVndRate}
                     onCreate={async (input) => {
-                      if (user) {
+                      if (isCloudReady && user) {
                         await createSocialClient(user.uid, input);
                       } else {
                         setSocialClients(createLocalSocialClient(input));
                       }
                     }}
                     onUpdate={async (id, input) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await updateSocialClient(id, input);
                       } else {
                         setSocialClients(updateLocalSocialClient(id, input));
                       }
                     }}
                     onUpdatePrompts={async (clientId, contentPrompts) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await updateSocialPrompts(clientId, contentPrompts);
                       } else {
                         setSocialClients(updateLocalSocialPrompts(clientId, contentPrompts));
                       }
                     }}
                     onMarkPosted={async (client) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await markWeeklyPostDone(client);
                       } else {
                         setSocialClients(markLocalWeeklyPostDone(client));
                       }
                     }}
                     onUpdatePayment={async (id, status) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await updateSocialPaymentStatus(id, status);
                       } else {
                         setSocialClients(updateLocalSocialPayment(id, status));
                       }
                     }}
                     onDelete={async (id) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await deleteSocialClient(id);
                       } else {
                         setSocialClients(deleteLocalSocialClient(id));
@@ -813,28 +827,28 @@ function DashboardApp() {
                     webServices={webServices}
                     socialClients={socialClients}
                     onCreate={async (input) => {
-                      if (user) {
+                      if (isCloudReady && user) {
                         await createWorkTask(user.uid, input);
                       } else {
                         setTasks(createLocalWorkTask(input));
                       }
                     }}
                     onUpdate={async (id, input) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await updateWorkTask(id, input);
                       } else {
                         setTasks(updateLocalWorkTask(id, input));
                       }
                     }}
                     onUpdateProgress={async (id, status, pct) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await updateWorkTaskProgress(id, status, pct);
                       } else {
                         setTasks(updateLocalWorkTaskProgress(id, status, pct));
                       }
                     }}
                     onDelete={async (id) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await deleteWorkTask(id);
                       } else {
                         setTasks(deleteLocalWorkTask(id));
@@ -850,35 +864,35 @@ function DashboardApp() {
                     webServices={webServices}
                     usdToVndRate={usdToVndRate}
                     onCreate={async (input) => {
-                      if (user) {
+                      if (isCloudReady && user) {
                         await createRevenueEntry(user.uid, input);
                       } else {
                         setRevenueEntries(createLocalRevenueEntry(input));
                       }
                     }}
                     onUpdate={async (id, input) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await updateRevenueEntry(id, input);
                       } else {
                         setRevenueEntries(updateLocalRevenueEntry(id, input));
                       }
                     }}
                     onMarkPaid={async (id, status) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await markRevenuePaid(id, status);
                       } else {
                         setRevenueEntries(markLocalRevenuePaid(id, status));
                       }
                     }}
                     onDelete={async (id) => {
-                      if (user) {
+                      if (isCloudReady) {
                         await deleteRevenueEntry(id);
                       } else {
                         setRevenueEntries(deleteLocalRevenueEntry(id));
                       }
                     }}
                     onGenerateMonthlyInvoices={async (month) => {
-                      if (user) {
+                      if (isCloudReady && user) {
                         return generateMonthlySocialInvoices(
                           user.uid,
                           socialClients,
@@ -902,19 +916,22 @@ function DashboardApp() {
         </main>
       </div>
 
+      {/* Password Cloud Sync Modal */}
+      <PasswordSyncModal
+        open={passwordModalOpen}
+        user={user}
+        emailVerified={emailVerified}
+        onClose={() => setPasswordModalOpen(false)}
+        onVerifiedRefresh={refreshVerifiedState}
+      />
+
       {/* Settings Modal */}
       <ReminderSettingsModal
         open={settingsOpen}
         preference={preference}
-        cloudUserEmail={user?.email ?? null}
-        connectingCloud={syncingAuth}
-        onConnectCloud={handleConnectCloud}
-        onDisconnectCloud={async () => {
-          await signOut(auth);
-        }}
         onClose={() => setSettingsOpen(false)}
         onSave={async (patch) => {
-          if (user) {
+          if (isCloudReady && user) {
             await updateWorkspacePreference(user.uid, patch);
           } else {
             setPreference(saveLocalWorkspacePreference(patch));
